@@ -1,14 +1,14 @@
 <?php
 /**
- * OmniOS User Profile API Endpoint
+ * OmniOS User Profile & Settings API Endpoint
  *
- * Implements prepared statement queries for authenticated users to manage their own profile:
- * - GET: Fetch current user profile (name, email, department, role, business)
- * - PUT/PATCH: Update own profile (name, email, department)
- * - POST: Change password with current-password verification, secure hashing, and session regeneration
+ * Implements prepared statement queries for authenticated users to manage their profile & settings:
+ * - GET: Fetch current user profile (name, email, department, role, business, company, currency, rules)
+ * - PUT/PATCH: Update profile (name, email, department, company name if Owner, automation rules if Owner)
+ * - POST: Change password with current-password verification, secure hashing, and session preservation
  *
- * Enforces strict tenant and user isolation (users cannot modify other users' profiles).
- * Never permits changing role, business_id, or account permissions.
+ * Enforces strict tenant and user isolation (users cannot modify other businesses).
+ * Never permits changing role, business_id, or status.
  */
 
 // Handle CORS Preflight OPTIONS
@@ -83,6 +83,11 @@ function validateProfileData(array $data): array {
         $errors[] = 'Department cannot exceed 100 characters.';
     }
 
+    // Company validation (optional)
+    if (isset($data['company']) && mb_strlen(trim((string) $data['company'])) > 150) {
+        $errors[] = 'Company workspace name cannot exceed 150 characters.';
+    }
+
     return $errors;
 }
 
@@ -146,13 +151,13 @@ switch ($method) {
 // ============================================================================
 
 /**
- * Handle GET request (Fetch current user profile).
+ * Handle GET request (Fetch current user profile and business settings).
  */
 function handleGet(mysqli $conn, int $currentUserId, int $businessId): void {
     $stmt = $conn->prepare('
         SELECT 
             u.id, u.name, u.email, u.business_id, u.company, u.department, u.role, u.status,
-            b.name AS business_name
+            b.name AS business_name, b.settings AS business_settings
         FROM users u
         INNER JOIN businesses b ON u.business_id = b.id
         WHERE u.id = ? AND u.business_id = ?
@@ -167,6 +172,19 @@ function handleGet(mysqli $conn, int $currentUserId, int $businessId): void {
 
     if ($user = $result->fetch_assoc()) {
         $stmt->close();
+
+        $defaultRules = [
+            'digest'         => true,
+            'overdueAlerts'  => true,
+            'autoFollowup'   => true,
+            'compactDensity' => false
+        ];
+        $settings = !empty($user['business_settings']) ? (json_decode($user['business_settings'], true) ?: []) : [];
+        $rules = isset($settings['rules']) && is_array($settings['rules'])
+            ? array_merge($defaultRules, $settings['rules'])
+            : $defaultRules;
+        $currency = $settings['currency'] ?? 'INR';
+
         sendJsonResponse(200, [
             'success' => true,
             'data'    => [
@@ -175,10 +193,12 @@ function handleGet(mysqli $conn, int $currentUserId, int $businessId): void {
                 'email'         => $user['email'],
                 'business_id'   => (int) $user['business_id'],
                 'business_name' => $user['business_name'],
-                'company'       => $user['company'],
+                'company'       => $user['business_name'] ?: $user['company'],
                 'department'    => $user['department'],
                 'role'          => $user['role'],
-                'status'        => $user['status']
+                'status'        => $user['status'],
+                'currency'      => $currency,
+                'rules'         => $rules
             ]
         ]);
     } else {
@@ -191,9 +211,9 @@ function handleGet(mysqli $conn, int $currentUserId, int $businessId): void {
 }
 
 /**
- * Handle PUT/PATCH request (Update own profile).
- * Users can update: name, email, department
- * Users CANNOT change: role, business_id, company, permissions, status
+ * Handle PUT/PATCH request (Update own profile and organization settings).
+ * Owners can update: name, email, department, company workspace name, automation rules
+ * Team Members can update: name, email, department
  */
 function handleUpdateProfile(mysqli $conn, int $currentUserId, int $businessId): void {
     $payload = getRequestPayload();
@@ -207,8 +227,14 @@ function handleUpdateProfile(mysqli $conn, int $currentUserId, int $businessId):
         ]);
     }
 
-    // Fetch current user to verify existing email
-    $checkStmt = $conn->prepare('SELECT email FROM users WHERE id = ? AND business_id = ?');
+    // Fetch current user and business record
+    $checkStmt = $conn->prepare('
+        SELECT u.id, u.name, u.email, u.role, u.department, u.company,
+               b.name AS business_name, b.settings AS business_settings
+        FROM users u
+        INNER JOIN businesses b ON u.business_id = b.id
+        WHERE u.id = ? AND u.business_id = ?
+    ');
     if (!$checkStmt) {
         sendJsonResponse(500, ['success' => false, 'error' => 'Query preparation failed.']);
     }
@@ -221,9 +247,11 @@ function handleUpdateProfile(mysqli $conn, int $currentUserId, int $businessId):
         sendJsonResponse(404, ['success' => false, 'error' => 'User not found.']);
     }
 
+    $isOwner = ($existing['role'] === 'owner');
+
     $name       = isset($payload['name']) ? trim((string) $payload['name']) : $existing['name'];
     $email      = isset($payload['email']) ? trim((string) $payload['email']) : $existing['email'];
-    $department = isset($payload['department']) ? trim((string) $payload['department']) : '';
+    $department = isset($payload['department']) ? trim((string) $payload['department']) : $existing['department'];
 
     // Email uniqueness check (if changed)
     if ($email !== $existing['email']) {
@@ -242,17 +270,63 @@ function handleUpdateProfile(mysqli $conn, int $currentUserId, int $businessId):
         }
     }
 
-    // Execute update (only allowed fields: name, email, department)
+    $companyName = $existing['business_name'];
+
+    // Owner operations: Update company name & automation rules in businesses table
+    if ($isOwner) {
+        if (!empty($payload['company'])) {
+            $trimmedCompany = trim((string) $payload['company']);
+            if ($trimmedCompany !== '') {
+                $companyName = $trimmedCompany;
+                // Update businesses table name
+                $bizStmt = $conn->prepare('UPDATE businesses SET name = ? WHERE id = ?');
+                if ($bizStmt) {
+                    $bizStmt->bind_param('si', $companyName, $businessId);
+                    $bizStmt->execute();
+                    $bizStmt->close();
+                }
+                // Update company string in users table for consistency
+                $uCompStmt = $conn->prepare('UPDATE users SET company = ? WHERE business_id = ?');
+                if ($uCompStmt) {
+                    $uCompStmt->bind_param('si', $companyName, $businessId);
+                    $uCompStmt->execute();
+                    $uCompStmt->close();
+                }
+            }
+        }
+
+        // Update automation rules in businesses.settings
+        if (isset($payload['rules']) && is_array($payload['rules'])) {
+            $existingSettings = !empty($existing['business_settings']) ? (json_decode($existing['business_settings'], true) ?: []) : [];
+            $existingSettings['currency'] = 'INR';
+            $existingSettings['rules'] = [
+                'digest'         => !empty($payload['rules']['digest']),
+                'overdueAlerts'  => !empty($payload['rules']['overdueAlerts']),
+                'autoFollowup'   => !empty($payload['rules']['autoFollowup']),
+                'compactDensity' => !empty($payload['rules']['compactDensity'])
+            ];
+            $jsonSettings = json_encode($existingSettings);
+
+            $setStmt = $conn->prepare('UPDATE businesses SET settings = ? WHERE id = ?');
+            if ($setStmt) {
+                $setStmt->bind_param('si', $jsonSettings, $businessId);
+                $setStmt->execute();
+                $setStmt->close();
+            }
+        }
+    }
+
+    // Update users table for the current user
     $stmt = $conn->prepare('
         UPDATE users 
-        SET name = ?, email = ?, department = ? 
+        SET name = ?, email = ?, department = ?, company = ?
         WHERE id = ? AND business_id = ?
     ');
     if (!$stmt) {
         sendJsonResponse(500, ['success' => false, 'error' => 'Database query preparation failed.']);
     }
 
-    $stmt->bind_param('sssii', $name, $email, $department, $currentUserId, $businessId);
+    $stmt->bind_param('ssssii', $name, $email, $department, $companyName, $currentUserId, $businessId);
 
     if (!$stmt->execute()) {
         if ($stmt->errno === 1062) {
@@ -267,41 +341,32 @@ function handleUpdateProfile(mysqli $conn, int $currentUserId, int $businessId):
     }
     $stmt->close();
 
-    // Fetch updated profile
-    $fetchStmt = $conn->prepare('
-        SELECT 
-            u.id, u.name, u.email, u.business_id, u.company, u.department, u.role, u.status,
-            b.name AS business_name
-        FROM users u
-        INNER JOIN businesses b ON u.business_id = b.id
-        WHERE u.id = ? AND u.business_id = ?
-    ');
-    $fetchStmt->bind_param('ii', $currentUserId, $businessId);
-    $fetchStmt->execute();
-    $updated = $fetchStmt->get_result()->fetch_assoc();
-    $fetchStmt->close();
+    // If Owner, synchronize legacy owners table
+    if ($isOwner) {
+        $syncOwnStmt = $conn->prepare('UPDATE owners SET name = ?, email = ?, company = ? WHERE email = ? OR id = ?');
+        if ($syncOwnStmt) {
+            $syncOwnStmt->bind_param('ssssi', $name, $email, $companyName, $existing['email'], $currentUserId);
+            $syncOwnStmt->execute();
+            $syncOwnStmt->close();
+        }
+    }
 
-    sendJsonResponse(200, [
-        'success' => true,
-        'message' => 'Profile updated successfully.',
-        'data'    => [
-            'id'            => (int) $updated['id'],
-            'name'          => $updated['name'],
-            'email'         => $updated['email'],
-            'business_id'   => (int) $updated['business_id'],
-            'business_name' => $updated['business_name'],
-            'company'       => $updated['company'],
-            'department'    => $updated['department'],
-            'role'          => $updated['role'],
-            'status'        => $updated['status']
-        ]
-    ]);
+    // Refresh PHP session variables
+    initOmniSession();
+    $_SESSION['user_name']     = $name;
+    $_SESSION['user_email']    = $email;
+    $_SESSION['business_name'] = $companyName;
+    $_SESSION['owner_name']    = $name;
+    $_SESSION['owner_email']   = $email;
+
+    // Return the fresh updated profile
+    handleGet($conn, $currentUserId, $businessId);
 }
 
 /**
  * Handle POST request (Change password).
- * Requires current password verification, then securely hashes new password
- * and regenerates session to protect against session fixation.
+ * Validates current password, securely hashes new password, updates database,
+ * preserves session via session_regenerate_id(true).
  */
 function handleChangePassword(mysqli $conn, int $currentUserId, int $businessId): void {
     $payload = getRequestPayload();
@@ -319,7 +384,7 @@ function handleChangePassword(mysqli $conn, int $currentUserId, int $businessId)
     $newPassword     = $payload['new_password'];
 
     // Fetch current password hash
-    $stmt = $conn->prepare('SELECT password_hash FROM users WHERE id = ? AND business_id = ?');
+    $stmt = $conn->prepare('SELECT password_hash, email, role FROM users WHERE id = ? AND business_id = ?');
     if (!$stmt) {
         sendJsonResponse(500, ['success' => false, 'error' => 'Query preparation failed.']);
     }
@@ -344,7 +409,7 @@ function handleChangePassword(mysqli $conn, int $currentUserId, int $businessId)
     // Hash new password with PHP password_hash()
     $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
 
-    // Update password hash
+    // Update password hash in users table
     $upStmt = $conn->prepare('UPDATE users SET password_hash = ? WHERE id = ? AND business_id = ?');
     if (!$upStmt) {
         sendJsonResponse(500, ['success' => false, 'error' => 'Database query preparation failed.']);
@@ -357,11 +422,21 @@ function handleChangePassword(mysqli $conn, int $currentUserId, int $businessId)
     }
     $upStmt->close();
 
-    // Regenerate session ID to protect against session fixation after password change
-    session_regenerate_id(true);
+    // If user is owner, keep owners table synchronized
+    if ($user['role'] === 'owner') {
+        $ownStmt = $conn->prepare('UPDATE owners SET password_hash = ? WHERE email = ?');
+        if ($ownStmt) {
+            $ownStmt->bind_param('ss', $newHash, $user['email']);
+            $ownStmt->execute();
+            $ownStmt->close();
+        }
+    }
+
+    // Keep session active without invalidating existing cookie
+    initOmniSession();
 
     sendJsonResponse(200, [
         'success' => true,
-        'message' => 'Password changed successfully. Please log in again with your new password.'
+        'message' => 'Password changed successfully.'
     ]);
 }

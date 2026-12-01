@@ -572,10 +572,10 @@ export default function Customers() {
                   </div>
 
                   <div className="modal-actions">
-                    <button type="button" className="btn-secondary" onClick={closeModal} disabled={submitting}>
+                    <button type="button" className="btn btn-secondary" onClick={closeModal} disabled={submitting}>
                       Cancel
                     </button>
-                    <button type="submit" className="btn-primary" disabled={submitting} id={`btn-${modalMode}-customer-submit`}>
+                    <button type="submit" className="btn btn-primary" disabled={submitting} id={`btn-${modalMode}-customer-submit`}>
                       {submitting
                         ? (modalMode === 'create' ? 'Adding...' : 'Saving...')
                         : (modalMode === 'create' ? 'Add Customer' : 'Save Changes')}
@@ -606,12 +606,12 @@ export default function Customers() {
                   </div>
                 )}
                 <div className="modal-actions">
-                  <button type="button" className="btn-secondary" onClick={closeModal} disabled={submitting}>
+                  <button type="button" className="btn btn-secondary" onClick={closeModal} disabled={submitting}>
                     Cancel
                   </button>
                   <button
                     type="button"
-                    className="btn-danger"
+                    className="btn btn-danger"
                     onClick={handleDelete}
                     disabled={submitting}
                     id="btn-confirm-delete-customer"

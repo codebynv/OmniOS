@@ -64,10 +64,26 @@ const FEATURES = [
 ]
 
 const STACK_CARDS = [
-  { k: 'Now — this build', title: 'Frontend', items: ['HTML5', 'CSS3 (flexbox, grid)', 'Vanilla JavaScript'] },
-  { k: 'Next', title: 'Backend', items: ['PHP', 'MySQL (XAMPP)', 'REST endpoints'] },
-  { k: 'Future scope', title: 'AI layer', items: ['Insight generation', 'Workflow automation', 'Optional LLM API'] },
-  { k: 'Future scope', title: 'Scale-up stack', items: ['React + TypeScript', 'Node/Express + Prisma', 'PostgreSQL + Redis'] },
+  {
+    k: 'Current Stack',
+    title: 'Frontend',
+    items: ['React.js', 'JavaScript', 'HTML5', 'CSS3', 'React Router DOM', 'Vite'],
+  },
+  {
+    k: 'Current Stack',
+    title: 'Backend & DB',
+    items: ['PHP', 'MySQL', 'XAMPP (Apache + MySQL)', 'Session Authentication'],
+  },
+  {
+    k: 'Future Scope',
+    title: 'AI & Automation',
+    items: ['AI-powered business insights', 'LLM / API integration', 'Advanced workflow automation'],
+  },
+  {
+    k: 'Future Scope',
+    title: 'Scale & Integration',
+    items: ['Advanced analytics & forecasting', 'External business software integrations', 'Cloud deployment & scalability'],
+  },
 ]
 
 /** Live date line — mirrors the source script's date rendering. */
@@ -160,9 +176,6 @@ export default function Explainer() {
       <section className="hero">
         <div className="wrap hero-grid">
           <div>
-            <p className="eyebrow-plain">
-              B.Sc. IT &middot; Semester III &middot; React With PHP practical project
-            </p>
             <h1 className="hero-title">
               Every business decision, <em>one screen</em> away.
             </h1>
@@ -484,10 +497,10 @@ export default function Explainer() {
         <div className="wrap">
           <div className="sec-head">
             <p className="sec-kicker">05 &middot; Tech &amp; cost</p>
-            <h2 className="sec-title">Built with what we already know.</h2>
+            <h2 className="sec-title">Current Technology Stack</h2>
             <p className="sec-desc">
-              This prototype is HTML, CSS and JavaScript only. PHP + MySQL plug in next for real data;
-              the modern stack below is the future-scope direction, not tomorrow&apos;s build.
+              Built on a decoupled React.js Single Page Application architecture powered by a PHP backend
+              and MySQL database. Aspirational extensions are organized under Future Scope.
             </p>
           </div>
 
@@ -508,8 +521,8 @@ export default function Explainer() {
           <div className="cost-note">
             <b>₹0</b>
             <span>
-              Every tool used for the current build — HTML, CSS, JS, VS Code, and later PHP + MySQL via
-              XAMPP — is free. No hosting, domain or paid API is required to demo this project.
+              Every tool used for this build — React.js, Vite, PHP, MySQL via XAMPP, and VS Code —
+              is open-source and free. Runs completely locally and offline with zero hosting cost.
             </span>
           </div>
         </div>
@@ -517,12 +530,86 @@ export default function Explainer() {
 
       {/* ---------- FOOTER ---------- */}
       <footer>
-        <div className="wrap foot-row">
-          <div className="brand">
-            <span className="mark" aria-hidden="true" />
-            <span>OmniOS</span>
+        <div className="wrap">
+          <div className="foot-row">
+            <div className="brand">
+              <span className="mark" aria-hidden="true" />
+              <span>OmniOS</span>
+            </div>
+
+            <div className="foot-socials" aria-label="Social and Contact Links">
+              <a
+                href="https://youtube.com/@edit._.by_nv?si=jqVkQGVpKl56jrSS"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-icon-btn"
+                aria-label="YouTube"
+                title="YouTube"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true">
+                  <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                </svg>
+              </a>
+              <a
+                href="https://t.me/codebynv"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-icon-btn"
+                aria-label="Telegram"
+                title="Telegram"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true">
+                  <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
+                </svg>
+              </a>
+              <a
+                href="https://github.com/codebynv"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-icon-btn"
+                aria-label="GitHub"
+                title="GitHub"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true">
+                  <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+                </svg>
+              </a>
+              <a
+                href="https://www.linkedin.com/in/nirav-vala-29a516430/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-icon-btn"
+                aria-label="LinkedIn"
+                title="LinkedIn"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true">
+                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                </svg>
+              </a>
+              <a
+                href="mailto:codebynv@gmail.com"
+                className="social-icon-btn"
+                aria-label="Email"
+                title="Email codebynv@gmail.com"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18" aria-hidden="true">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                  <polyline points="22,6 12,13 2,6" />
+                </svg>
+              </a>
+            </div>
           </div>
-          <small>Frontend prototype — built for practical review · HTML · CSS · JavaScript</small>
+
+          <div className="foot-signature">
+            <span>Made with</span>
+            <span className="signature-heart" aria-label="love">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+              </svg>
+            </span>
+            <span>by</span>
+            <span className="signature-name">Vala Nirav</span>
+          </div>
         </div>
       </footer>
     </div>

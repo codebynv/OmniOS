@@ -935,7 +935,60 @@
   flex-wrap: wrap;
   gap: 14px;
 }
-.explainer-page .foot-row small {
+.explainer-page .foot-socials {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.explainer-page .social-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid var(--line-light);
+  background: var(--paper);
+  color: var(--ink-2);
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+.explainer-page .social-icon-btn:hover {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+  transform: translateY(-1px);
+}
+.explainer-page .foot-signature {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line-light);
+  text-align: center;
+  font-size: 0.88rem;
   color: var(--slate);
-  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.explainer-page .signature-heart {
+  display: inline-flex;
+  align-items: center;
+  color: #dc2626;
+  vertical-align: middle;
+}
+.explainer-page .signature-name {
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 10px rgba(232, 163, 61, 0.25);
+}
+@media (max-width: 640px) {
+  .explainer-page .foot-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
 }

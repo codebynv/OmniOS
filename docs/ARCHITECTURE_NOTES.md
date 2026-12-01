@@ -1,35 +1,33 @@
 # OmniOS Architecture Notes
 
-## Logical layers
+## Implemented Logical Layers
 
-    React / TypeScript UI
-            ↓
-    API / Application Layer
-            ↓
-    Business Services
-            ↓
-    PostgreSQL + Redis
-            ↓
-    AI / Retrieval Services
+```text
+React 19 + Vite SPA (client/)
+        │  HTTP / JSON (credentials: include)
+        ▼
+PHP REST API Layer (api/)
+        │  MySQLi Prepared Statements & Transactions
+        ▼
+MySQL / MariaDB (omnios database)
+```
 
 ## Responsibilities
 
-### Frontend
+### Frontend (`client/`)
+- Built with React 19 (JSX), Vite 8, CSS3 custom properties, and React Router DOM v7.
+- Manages client-side routing (`/`, `/login`, `/dashboard`, `/customers`, `/orders`, `/tasks`, `/team`, `/sales`, `/analytics`, `/notifications`, `/settings`), form validation, loading/error states, and shared `AuthContext` + `NotificationsContext`.
+- Proxies `/api/*` to XAMPP Apache during Vite development and supports `VITE_API_BASE_URL` for separated production hosting.
 
-Own presentation, navigation, forms, client-side validation, and data fetching.
+### Backend (`api/`)
+- Implements session-based authentication (`OMNIOS_SESSID`), bcrypt password verification (`password_verify()`), and centralized authorization middleware (`requireAuth()`, `requireRole()`).
+- Enforces `business_id` multi-tenant isolation, server-side input validation, and database transactions for multi-table writes (`orders` + `order_items`, profile updates, notifications).
 
-### Backend
+### Data (`database/`)
+- MySQL InnoDB schema across `businesses`, `users`, `owners`, `customers`, `orders`, `order_items`, `tasks`, and `notifications`.
+- Maintained through sequential SQL migrations (`database/migrations/001`–`006`).
 
-Own authentication, authorization, business rules, file handling, and API contracts.
-
-### Data
-
-Use PostgreSQL for durable business records and Redis where short-lived caching or coordination is appropriate.
-
-### AI
-
-Keep model calls behind application services so providers can be changed without coupling the UI to a specific model API.
-
-## Engineering rule
-
-Business-critical actions should remain deterministic and auditable even when AI is used to assist the workflow.
+## Future Architecture Extensions (Not Yet Implemented)
+- Dedicated AI / LLM retrieval and summarization service layer behind PHP endpoints.
+- Managed cloud PHP API + cloud MySQL deployment connected to the Vercel frontend.
+- Background job queue for external customer email/messaging reminders.

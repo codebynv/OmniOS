@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/session.php';
+require_once __DIR__ . '/config/notifications.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $conn = getDbConnection();
@@ -401,6 +402,52 @@ function handlePost(mysqli $conn, array $currentUser): void {
 
     $newId = $stmt->insert_id;
     $stmt->close();
+
+    // Trigger auto-create follow-up task if configured in business rules
+    try {
+        $settingsStmt = $conn->prepare("SELECT settings FROM businesses WHERE id = ?");
+        if ($settingsStmt) {
+            $settingsStmt->bind_param("i", $businessId);
+            $settingsStmt->execute();
+            $sRow = $settingsStmt->get_result()->fetch_assoc();
+            $settingsStmt->close();
+            $settingsData = ($sRow && !empty($sRow['settings'])) ? json_decode($sRow['settings'], true) : [];
+            $rules = (is_array($settingsData) && isset($settingsData['rules'])) ? $settingsData['rules'] : [];
+            $autoFollowup = isset($rules['autoFollowup']) ? (bool) $rules['autoFollowup'] : true;
+
+            if ($autoFollowup) {
+                // Determine assignee: current user if team member, or owner
+                $assigneeId = (int) $currentUser['id'];
+                $dueDate = date('Y-m-d', strtotime('+3 days'));
+                $taskTitle = "Initial customer onboarding: " . ($company ? "$name ($company)" : $name);
+                $taskDesc = "Follow up with newly created customer $name. Introduce account representative and confirm requirements.";
+                
+                $taskStmt = $conn->prepare("
+                    INSERT INTO tasks (business_id, title, description, assigned_to, due_date, status, priority)
+                    VALUES (?, ?, ?, ?, ?, 'pending', 'medium')
+                ");
+                if ($taskStmt) {
+                    $taskStmt->bind_param("issis", $businessId, $taskTitle, $taskDesc, $assigneeId, $dueDate);
+                    if ($taskStmt->execute()) {
+                        $taskId = $taskStmt->insert_id;
+                        createNotification(
+                            $conn,
+                            $businessId,
+                            $assigneeId,
+                            'task_assigned',
+                            'Automated Follow-up Task Created',
+                            "A follow-up task for customer '$name' was automatically scheduled.",
+                            'tasks',
+                            $taskId
+                        );
+                    }
+                    $taskStmt->close();
+                }
+            }
+        }
+    } catch (\Throwable $e) {
+        error_log("AutoFollowup task creation error: " . $e->getMessage());
+    }
 
     sendJsonResponse(201, [
         'success' => true,

@@ -3,7 +3,6 @@ import { useAuth } from '../context/AuthContext'
 import { profileApi } from '../services/api'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{3}$/i
 
 const DEFAULT_RULES = {
   digest: true,
@@ -15,8 +14,8 @@ const DEFAULT_RULES = {
 const RULE_ROWS = [
   {
     key: 'digest',
-    title: 'Daily Executive Digest — Prototype',
-    desc: 'Planned operational rule • Morning pipeline summary notification',
+    title: 'Daily Executive Digest',
+    desc: 'Morning operational digest notification highlighting overdue invoices and pending work',
   },
   {
     key: 'overdueAlerts',
@@ -25,8 +24,8 @@ const RULE_ROWS = [
   },
   {
     key: 'autoFollowup',
-    title: 'Auto-create Follow-up Tasks — Prototype',
-    desc: 'Automatically generate an outreach task when a new client inquiry is registered',
+    title: 'Auto-create Follow-up Tasks',
+    desc: 'Automatically generate an onboarding outreach task when a new customer is registered',
   },
   {
     key: 'compactDensity',
@@ -38,21 +37,20 @@ const RULE_ROWS = [
 /**
  * System Settings & User Profile.
  * Supports both Owner and Team Member roles.
- * Owners can edit organization settings; Team Members can only edit their own profile.
- * Both roles can change their password with current-password verification.
+ * - Owners can edit organization settings (Full Name, Email, Company Workspace Name, Department, Currency).
+ * - Team Members can edit their profile (Full Name, Email, Department).
+ * - Both roles can change their password securely with current-password verification.
+ * - Changes are stored in MySQL and persist across page reloads.
  */
 export default function Settings() {
-  const { user, owner } = useAuth()
+  const { user, owner, checkAuth } = useAuth()
   const currentUser = user || owner
   const isOwner = currentUser?.role === 'owner'
-  const isTeamMember = currentUser?.role === 'team_member'
 
   const [form, setForm] = useState({
     fullName: '',
     email: '',
     companyName: '',
-    city: '',
-    gstin: '',
     currency: 'INR',
     department: '',
   })
@@ -62,6 +60,7 @@ export default function Settings() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [banner, setBanner] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [passwordForm, setPasswordForm] = useState({
     current_password: '',
     new_password: '',
@@ -71,6 +70,12 @@ export default function Settings() {
   const [changingPassword, setChangingPassword] = useState(false)
   const bannerTimer = useRef(null)
 
+  const showBanner = (type, message) => {
+    window.clearTimeout(bannerTimer.current)
+    setBanner({ type, message })
+    bannerTimer.current = window.setTimeout(() => setBanner(null), 4500)
+  }
+
   useEffect(() => {
     async function fetchProfile() {
       setLoading(true)
@@ -78,27 +83,31 @@ export default function Settings() {
         const res = await profileApi.getProfile()
         if (res.success && res.data) {
           const data = res.data
-          setForm({
+          const initialForm = {
             fullName: data.name || '',
             email: data.email || '',
-            companyName: data.company || '',
-            city: '',
-            gstin: '',
+            companyName: data.company || data.business_name || '',
             currency: 'INR',
             department: data.department || '',
-          })
-          setSavedForm({
-            fullName: data.name || '',
-            email: data.email || '',
-            companyName: data.company || '',
-            city: '',
-            gstin: '',
-            currency: 'INR',
-            department: data.department || '',
-          })
+          }
+          const initialRules = {
+            ...DEFAULT_RULES,
+            ...(data.rules || {}),
+          }
+
+          setForm(initialForm)
+          setSavedForm(initialForm)
+          setRules(initialRules)
+          setSavedRules(initialRules)
+
+          // Apply compact density CSS state to document.body
+          if (typeof document !== 'undefined') {
+            document.body.classList.toggle('compact-density', Boolean(initialRules.compactDensity))
+          }
         }
       } catch (err) {
         console.error('Failed to load profile:', err)
+        showBanner('fail', 'Failed to load profile from database.')
       } finally {
         setLoading(false)
       }
@@ -112,15 +121,19 @@ export default function Settings() {
     JSON.stringify(form) !== JSON.stringify(savedForm) ||
     JSON.stringify(rules) !== JSON.stringify(savedRules)
 
-  const showBanner = (type, message) => {
-    window.clearTimeout(bannerTimer.current)
-    setBanner({ type, message })
-    bannerTimer.current = window.setTimeout(() => setBanner(null), 4500)
-  }
-
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }))
     if (fieldErrors[key]) setFieldErrors((prev) => ({ ...prev, [key]: '' }))
+  }
+
+  const handleToggleRule = (key, checked) => {
+    setRules((prev) => {
+      const next = { ...prev, [key]: checked }
+      if (key === 'compactDensity' && typeof document !== 'undefined') {
+        document.body.classList.toggle('compact-density', checked)
+      }
+      return next
+    })
   }
 
   const setPasswordField = (key, value) => {
@@ -145,10 +158,6 @@ export default function Settings() {
     if (isOwner) {
       if (!form.companyName.trim()) {
         errors.companyName = 'Company workspace name is required.'
-      }
-
-      if (form.gstin.trim() && !GSTIN_PATTERN.test(form.gstin.trim())) {
-        errors.gstin = 'GSTIN must be 15 characters, e.g. 24AAHFS1234A1Z5.'
       }
     }
 
@@ -188,29 +197,38 @@ export default function Settings() {
       return
     }
 
+    setSaving(true)
     try {
       const payload = {
         name: form.fullName.trim(),
         email: form.email.trim(),
+        department: form.department ? form.department.trim() : '',
+        currency: 'INR',
       }
-      if (isTeamMember || form.department) {
-        payload.department = form.department.trim()
-      }
+
       if (isOwner) {
-        // Owner can also update company name if we add that to the API
-        // For now, company is managed separately
+        payload.company = form.companyName.trim()
+        payload.rules = rules
       }
 
       const res = await profileApi.updateProfile(payload)
       if (res.success) {
         setSavedForm({ ...form })
+        setSavedRules({ ...rules })
         setFieldErrors({})
-        showBanner('ok', 'Profile updated successfully.')
+        showBanner('ok', 'Settings and profile saved successfully in MySQL.')
+
+        // Refresh auth context so Topbar and other layout components update immediately
+        if (typeof checkAuth === 'function') {
+          checkAuth()
+        }
       } else {
         showBanner('fail', res.error || 'Failed to update profile.')
       }
     } catch (err) {
       showBanner('fail', err.message || 'Failed to update profile.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -231,9 +249,7 @@ export default function Settings() {
       if (res.success) {
         setPasswordForm({ current_password: '', new_password: '', confirm_password: '' })
         setPasswordErrors({})
-        showBanner('ok', 'Password changed successfully. You will be logged out shortly.')
-        // Force re-authentication on next request
-        setTimeout(() => window.location.href = '/login', 2000)
+        showBanner('ok', 'Password updated successfully in MySQL. Session preserved.')
       } else {
         setPasswordErrors({ current_password: res.error || 'Failed to change password.' })
       }
@@ -247,6 +263,9 @@ export default function Settings() {
   const handleReset = () => {
     setForm({ ...savedForm })
     setRules({ ...savedRules })
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('compact-density', Boolean(savedRules.compactDensity))
+    }
     setFieldErrors({})
     setBanner(null)
   }
@@ -329,45 +348,17 @@ export default function Settings() {
               </div>
             )}
 
-            <div className="form-2col">
-              {isOwner && (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="settings-city">City / Region</label>
-                  <input
-                    id="settings-city"
-                    className="form-input-field"
-                    type="text"
-                    value={form.city}
-                    onChange={(e) => setField('city', e.target.value)}
-                  />
-                </div>
-              )}
-              {isOwner && (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="settings-gstin">GSTIN Identification</label>
-                  <input
-                    id="settings-gstin"
-                    className="form-input-field"
-                    type="text"
-                    value={form.gstin}
-                    onChange={(e) => setField('gstin', e.target.value.toUpperCase())}
-                    aria-invalid={Boolean(fieldErrors.gstin)}
-                  />
-                  {fieldErrors.gstin && <span className="field-error">{fieldErrors.gstin}</span>}
-                </div>
-              )}
-              <div className="form-group">
-                <label className="form-label" htmlFor="settings-department">
-                  Department
-                </label>
-                <input
-                  id="settings-department"
-                  className="form-input-field"
-                  type="text"
-                  value={form.department}
-                  onChange={(e) => setField('department', e.target.value)}
-                />
-              </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="settings-department">
+                Department
+              </label>
+              <input
+                id="settings-department"
+                className="form-input-field"
+                type="text"
+                value={form.department}
+                onChange={(e) => setField('department', e.target.value)}
+              />
             </div>
 
             {isOwner && (
@@ -379,33 +370,25 @@ export default function Settings() {
                   id="settings-currency"
                   className="form-input-field select-filter"
                   value={form.currency}
-                  onChange={(e) => setField('currency', e.target.value)}
+                  disabled
                 >
                   <option value="INR">INR (₹) — Indian Rupee</option>
-                  <option value="USD" disabled>
-                    USD ($) — disabled: multi-currency support not implemented
-                  </option>
-                  <option value="EUR" disabled>
-                    EUR (€) — disabled: multi-currency support not implemented
-                  </option>
                 </select>
                 <p className="field-note">
-                  USD and EUR are disabled because multi-currency support has not been implemented
-                  yet — not because this account is Indian. Every figure in the workspace is
-                  currently rendered in INR.
+                  Operating currency is fixed to INR (₹) across the entire system. Multi-currency operations are not supported in this deployment.
                 </p>
               </div>
             )}
 
             <div className="settings-actions">
-              <button type="submit" className="btn btn-primary">
-                Save Profile
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Saving...' : 'Save Settings'}
               </button>
               <button
                 type="button"
                 className="btn btn-ghost"
                 onClick={handleReset}
-                disabled={!dirty}
+                disabled={!dirty || saving}
               >
                 Discard Changes
               </button>
@@ -428,12 +411,25 @@ export default function Settings() {
           </h3>
 
           <form onSubmit={handleChangePassword} noValidate style={{ marginBottom: '24px' }}>
+            {/* Hidden username field aids browser password managers in mapping password updates to the active account */}
+            <input
+              type="text"
+              name="username"
+              value={form.email || ''}
+              readOnly
+              autoComplete="username"
+              tabIndex={-1}
+              style={{ display: 'none' }}
+              aria-hidden="true"
+            />
+
             <div className="form-group">
               <label className="form-label" htmlFor="current-password">
                 Current Password <span className="req">*</span>
               </label>
               <input
                 id="current-password"
+                name="current-password"
                 className="form-input-field"
                 type="password"
                 value={passwordForm.current_password}
@@ -450,6 +446,7 @@ export default function Settings() {
               </label>
               <input
                 id="new-password"
+                name="new-password"
                 className="form-input-field"
                 type="password"
                 value={passwordForm.new_password}
@@ -470,6 +467,7 @@ export default function Settings() {
               </label>
               <input
                 id="confirm-password"
+                name="confirm-password"
                 className="form-input-field"
                 type="password"
                 value={passwordForm.confirm_password}
@@ -508,10 +506,8 @@ export default function Settings() {
                   <label className="toggle-switch">
                     <input
                       type="checkbox"
-                      checked={rules[row.key]}
-                      onChange={(e) =>
-                        setRules((prev) => ({ ...prev, [row.key]: e.target.checked }))
-                      }
+                      checked={Boolean(rules[row.key])}
+                      onChange={(e) => handleToggleRule(row.key, e.target.checked)}
                       aria-label={`Toggle ${row.title}`}
                     />
                     <span className="toggle-slider" />
@@ -528,7 +524,7 @@ export default function Settings() {
             )}
 
             <div style={{ marginTop: '20px', padding: '14px', background: 'var(--paper)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--line-light)', fontSize: '0.8rem', color: 'var(--slate)', lineHeight: 1.5 }}>
-              <strong>Persistence:</strong> {isOwner ? 'automation rules are session-local demo settings and are not written to the database in this prototype.' : 'your profile changes are saved to the MySQL database.'}
+              <strong>Persistence:</strong> Settings and automation rules are stored in the MySQL <code>businesses</code> and <code>users</code> tables and persist across sessions.
               <br />
               <strong>Active Session:</strong> signed in as <b>{currentUser?.name || 'User'}</b> (
               {currentUser?.email || '—'}). Session authenticated via secure HTTP cookie.

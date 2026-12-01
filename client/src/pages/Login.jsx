@@ -1,18 +1,60 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { authApi } from '../services/api'
 import './Login.css'
+
+/**
+ * Check if Local Demo Mode is enabled for university presentation.
+ * Activated strictly in local development environment when VITE_ENABLE_DEMO_AUTOFILL is true.
+ * Disabled completely in production builds.
+ */
+const IS_LOCAL_DEMO_MODE =
+  import.meta.env.DEV &&
+  import.meta.env.VITE_ENABLE_DEMO_AUTOFILL === 'true'
+
+/**
+ * Returns temporary demo passwords from local environment variables (.env.local).
+ * Never bundled into production or committed to version control.
+ */
+function getLocalDemoPassword(email) {
+  if (!IS_LOCAL_DEMO_MODE || !email) return ''
+  const normalized = email.toLowerCase().trim()
+
+  const mapping = {
+    [String(import.meta.env.VITE_DEMO_NIRAV_EMAIL || 'nirav.vala@omnios.local').toLowerCase()]:
+      import.meta.env.VITE_DEMO_NIRAV_PASSWORD || '',
+    'nirav.vala@omnios.local': import.meta.env.VITE_DEMO_NIRAV_PASSWORD || '',
+
+    [String(import.meta.env.VITE_DEMO_RAJESH_EMAIL || 'rajesh@sharmatraders.in').toLowerCase()]:
+      import.meta.env.VITE_DEMO_RAJESH_PASSWORD || '',
+    'rajesh@sharmatraders.in': import.meta.env.VITE_DEMO_RAJESH_PASSWORD || '',
+
+    [String(import.meta.env.VITE_DEMO_HARSH_EMAIL || 'harsh.patel@omnios.local').toLowerCase()]:
+      import.meta.env.VITE_DEMO_HARSH_PASSWORD || '',
+    'harsh.patel@omnios.local': import.meta.env.VITE_DEMO_HARSH_PASSWORD || '',
+
+    [String(import.meta.env.VITE_DEMO_YASH_EMAIL || 'yash.shah@omnios.local').toLowerCase()]:
+      import.meta.env.VITE_DEMO_YASH_PASSWORD || '',
+    'yash.shah@omnios.local': import.meta.env.VITE_DEMO_YASH_PASSWORD || '',
+  }
+
+  return mapping[normalized] || ''
+}
 
 /**
  * Login Component (Owner & Team Member modes).
  * A segmented switch selects the intended role for the UI copy; both modes
  * submit to the same real session-based authentication API.
- * Demonstrates:
- * - Unit I-D: Controlled form components and validation
- * - Unit I-F: User event handling (submit, click, input changes)
- * - Unit IV-B: useState and useEffect hooks
- * - Unit IV-G: Forms and controlled components in React
- * - Unit IV-H: React Router navigation and redirection
+ * 
+ * DYNAMIC DATABASE INTEGRATION & TEMPORARY ONE-CLICK DEMO LOGIN:
+ * 1. Fetches current public owner and team member profile information from MySQL
+ *    (/api/auth/info.php) so that name, email, and workspace updates in Settings
+ *    are immediately reflected on the Login page after browser refresh.
+ * 2. In Local Demo Mode (IS_LOCAL_DEMO_MODE), clicking an account fills both the
+ *    database email and its dedicated local demo password for seamless 1-click viva testing.
+ * 3. In Production Mode, only the email is filled and the user enters the password manually.
+ * 4. Passwords and hashes are NEVER exposed through public PHP APIs or stored in browser storage.
  */
 export default function Login() {
   const { user, owner, login, loading: authLoading } = useAuth()
@@ -26,6 +68,7 @@ export default function Login() {
   const [errorMessage, setErrorMessage] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [mode, setMode] = useState('owner')
+  const [publicInfo, setPublicInfo] = useState(null)
 
   // Authenticated users land on dashboard (owner) or tasks (team_member)
   useEffect(() => {
@@ -37,6 +80,21 @@ export default function Login() {
       }
     }
   }, [currentUser, authLoading, navigate])
+
+  // Fetch dynamic database-backed business and demo account metadata
+  useEffect(() => {
+    async function loadPublicInfo() {
+      try {
+        const res = await authApi.getPublicInfo()
+        if (res?.success) {
+          setPublicInfo(res)
+        }
+      } catch (err) {
+        console.warn('Could not load public business info from database:', err)
+      }
+    }
+    loadPublicInfo()
+  }, [])
 
   const validateForm = () => {
     const errors = {}
@@ -86,12 +144,48 @@ export default function Login() {
     setFieldErrors({})
   }
 
+  /**
+   * One-click Demo Account Selection.
+   * Fills the dynamic database email and, if in Local Demo Mode, fills the matching
+   * configured demo password from client/.env.local.
+   */
   const fillDemoAccount = (demoEmail) => {
-    setEmail(demoEmail)
-    setPassword('')
+    setEmail(demoEmail || '')
+    const demoPass = IS_LOCAL_DEMO_MODE ? getLocalDemoPassword(demoEmail) : ''
+    setPassword(demoPass)
     setErrorMessage('')
     setFieldErrors({})
   }
+
+  // Derive dynamic owners list from database or fall back gracefully
+  const dynamicOwners = publicInfo?.owners || [
+    {
+      name: 'Vala Nirav',
+      email: 'nirav.vala@omnios.local',
+      business_name: publicInfo?.business?.name || 'Sharma Office Supplies'
+    },
+    {
+      name: 'Rajesh Sharma',
+      email: 'rajesh@sharmatraders.in',
+      business_name: 'Sharma Traders'
+    }
+  ]
+
+  // Derive dynamic team members list from database or fall back gracefully
+  const dynamicTeam = publicInfo?.team_members || [
+    {
+      name: 'Harsh Patel',
+      email: 'harsh.patel@omnios.local',
+      department: 'Operations'
+    },
+    {
+      name: 'Yash Shah',
+      email: 'yash.shah@omnios.local',
+      department: 'Sales'
+    }
+  ]
+
+  const primaryOwnerEmail = dynamicOwners[0]?.email || 'nirav.vala@omnios.local'
 
   return (
     <div className="login-page">
@@ -111,7 +205,7 @@ export default function Login() {
             <h2>{mode === 'owner' ? 'Company Owner Login' : 'Team Member Login'}</h2>
             <p>
               {mode === 'owner'
-                ? 'Access your OmniOS enterprise operations workspace'
+                ? `Access your ${publicInfo?.business?.name || 'OmniOS enterprise'} operations workspace`
                 : 'Access your assigned tasks and team workspace'}
             </p>
           </div>
@@ -155,15 +249,16 @@ export default function Login() {
               <div className="form-input-wrapper">
                 <input
                   id="login-email"
+                  name="username"
                   type="email"
                   className="form-input"
-                  placeholder={mode === 'owner' ? 'e.g. nirav.vala@omnios.local' : 'Enter your team email address'}
+                  placeholder={mode === 'owner' ? `e.g. ${primaryOwnerEmail}` : 'Enter your team email address'}
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value)
                     if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: '' })
                   }}
-                  autoComplete="email"
+                  autoComplete="username"
                   disabled={submitting}
                   required
                 />
@@ -176,6 +271,7 @@ export default function Login() {
               <div className="form-input-wrapper">
                 <input
                   id="login-password"
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   className="form-input"
                   placeholder={mode === 'owner' ? 'Enter your owner password' : 'Enter your team member password'}
@@ -221,41 +317,32 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Quick-Select Demo Owner Accounts for Viva / College Presentation */}
+          {/* Quick-Select Demo Accounts with live MySQL profile data */}
           {mode === 'owner' ? (
           <div className="demo-accounts-card">
             <div className="demo-title">
               <span>Presentation Demo Accounts</span>
-              <span style={{ fontSize: '0.7rem', color: 'var(--accent-primary)', fontWeight: 'bold' }}>Click to Fill Email</span>
+              <span style={{ fontSize: '0.7rem', color: 'var(--accent-primary)', fontWeight: 'bold' }}>
+                {IS_LOCAL_DEMO_MODE ? '1-Click Demo Fill' : 'Fill Email'}
+              </span>
             </div>
             <div className="demo-btn-group">
-              <button
-                type="button"
-                className="demo-pill-btn"
-                onClick={() => fillDemoAccount('nirav.vala@omnios.local')}
-              >
-                <div>
-                  <strong>Nirav Vala</strong>
-                  <span>Sharma Office Supplies</span>
-                </div>
-                <code style={{ fontSize: '0.72rem', background: '#fff', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
-                  nirav.vala@omnios.local
-                </code>
-              </button>
-
-              <button
-                type="button"
-                className="demo-pill-btn"
-                onClick={() => fillDemoAccount('rajesh@sharmatraders.in')}
-              >
-                <div>
-                  <strong>Rajesh Sharma</strong>
-                  <span>Sharma Office Supplies</span>
-                </div>
-                <code style={{ fontSize: '0.72rem', background: '#fff', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
-                  rajesh@sharmatraders.in
-                </code>
-              </button>
+              {dynamicOwners.map((item, idx) => (
+                <button
+                  key={item.email || idx}
+                  type="button"
+                  className="demo-pill-btn"
+                  onClick={() => fillDemoAccount(item.email)}
+                >
+                  <div>
+                    <strong>{item.name}</strong>
+                    <span>{item.business_name || publicInfo?.business?.name || 'Workspace Owner'}</span>
+                  </div>
+                  <code style={{ fontSize: '0.72rem', background: '#fff', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
+                    {item.email}
+                  </code>
+                </button>
+              ))}
             </div>
           </div>
           ) : (
@@ -263,36 +350,27 @@ export default function Login() {
             <div className="demo-accounts-card">
               <div className="demo-title">
                 <span>Team Member Demo Accounts</span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--accent-primary)', fontWeight: 'bold' }}>Click to Fill Email</span>
+                <span style={{ fontSize: '0.7rem', color: 'var(--accent-primary)', fontWeight: 'bold' }}>
+                  {IS_LOCAL_DEMO_MODE ? '1-Click Demo Fill' : 'Fill Email'}
+                </span>
               </div>
               <div className="demo-btn-group">
-                <button
-                  type="button"
-                  className="demo-pill-btn"
-                  onClick={() => fillDemoAccount('harsh.patel@omnios.local')}
-                >
-                  <div>
-                    <strong>Harsh Patel</strong>
-                    <span>Billing Department</span>
-                  </div>
-                  <code style={{ fontSize: '0.72rem', background: '#fff', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
-                    harsh.patel@omnios.local
-                  </code>
-                </button>
-
-                <button
-                  type="button"
-                  className="demo-pill-btn"
-                  onClick={() => fillDemoAccount('yash.shah@omnios.local')}
-                >
-                  <div>
-                    <strong>Yash Shah</strong>
-                    <span>Sales Department</span>
-                  </div>
-                  <code style={{ fontSize: '0.72rem', background: '#fff', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
-                    yash.shah@omnios.local
-                  </code>
-                </button>
+                {dynamicTeam.map((item, idx) => (
+                  <button
+                    key={item.email || idx}
+                    type="button"
+                    className="demo-pill-btn"
+                    onClick={() => fillDemoAccount(item.email)}
+                  >
+                    <div>
+                      <strong>{item.name}</strong>
+                      <span>{item.department ? `${item.department} Department` : 'Team Member'}</span>
+                    </div>
+                    <code style={{ fontSize: '0.72rem', background: '#fff', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
+                      {item.email}
+                    </code>
+                  </button>
+                ))}
               </div>
             </div>
             <p className="login-mode-hint">

@@ -39,7 +39,13 @@ if ($businessId <= 0) {
 }
 
 $currentUserId = (int) $currentUser['id'];
+$currentRole   = $currentUser['role'] ?? 'team_member';
 $method        = $_SERVER['REQUEST_METHOD'];
+
+// Trigger background automation checks on notification fetch
+if ($method === 'GET') {
+    processAutomations($conn, $businessId, $currentUserId, $currentRole);
+}
 
 // ----------------------------------------------------------------------------
 // GET: Fetch notifications or unread count

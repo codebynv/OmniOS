@@ -5,13 +5,16 @@
  * and standardized error handling.
  */
 
-const API_BASE = '/api'
+// In local Vite dev, API requests default to '/api/*' (proxied to XAMPP Apache).
+// For a separately hosted PHP backend in production, configure VITE_API_BASE_URL.
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
 
 /**
  * Generic fetch wrapper with credentials and JSON parsing.
  */
 async function request(endpoint, options = {}) {
-  const url = endpoint.startsWith('/') ? endpoint : `${API_BASE}/${endpoint}`
+  const path = endpoint.startsWith('/') ? endpoint : `/api/${endpoint}`
+  const url = API_ORIGIN ? `${API_ORIGIN}${path}` : path
   const config = {
     ...options,
     credentials: 'include', // Ensures OMNIOS_SESSID session cookie is transmitted
@@ -49,6 +52,7 @@ export const authApi = {
   login: (credentials) => request('/api/auth/login.php', { method: 'POST', body: JSON.stringify(credentials) }),
   checkSession: () => request('/api/auth/me.php', { method: 'GET' }),
   logout: () => request('/api/auth/logout.php', { method: 'POST' }),
+  getPublicInfo: () => request('/api/auth/info.php', { method: 'GET' }),
 }
 
 export const customersApi = {

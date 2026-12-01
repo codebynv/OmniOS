@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { DEMO_CUSTOMERS, DEMO_ORDERS, INITIAL_TASKS } from '../data/demoData'
+import { customersApi, tasksApi, ordersApi } from '../services/api'
 import './GlobalSearch.css'
 
 const SECTIONS = [
@@ -18,8 +18,8 @@ const SECTIONS = [
 const MAX_PER_GROUP = 4
 
 /**
- * Global quick-find. Searches the workspace sections and the demo
- * customer / task / order records, then routes to the matching view.
+ * Global quick-find. Searches the workspace sections and real MySQL-backed
+ * customer / task / order records via PHP API, then routes to the matching view.
  * Keyboard: “/” to focus, ↑ ↓ to move, Enter to open, Esc to dismiss.
  */
 export default function GlobalSearch() {
@@ -27,13 +27,37 @@ export default function GlobalSearch() {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
+  const [dbRecords, setDbRecords] = useState({ customers: [], tasks: [], orders: [] })
   const wrapRef = useRef(null)
   const inputRef = useRef(null)
+
+  // Fetch real database records when quick-find search is opened
+  useEffect(() => {
+    if (!open) return
+    let active = true
+
+    Promise.allSettled([
+      customersApi.getAll(1, 50),
+      tasksApi.getAll(),
+      ordersApi.getAll(),
+    ]).then(([cRes, tRes, oRes]) => {
+      if (!active) return
+      setDbRecords({
+        customers: cRes.status === 'fulfilled' && Array.isArray(cRes.value?.data) ? cRes.value.data : [],
+        tasks: tRes.status === 'fulfilled' && Array.isArray(tRes.value?.data) ? tRes.value.data : [],
+        orders: oRes.status === 'fulfilled' && Array.isArray(oRes.value?.data) ? oRes.value.data : [],
+      })
+    })
+
+    return () => {
+      active = false
+    }
+  }, [open])
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return []
-    const match = (...fields) => fields.some((f) => String(f).toLowerCase().includes(q))
+    const match = (...fields) => fields.some((f) => String(f || '').toLowerCase().includes(q))
 
     const groups = [
       {
@@ -49,30 +73,30 @@ export default function GlobalSearch() {
       {
         key: 'customers',
         title: 'Customers',
-        items: DEMO_CUSTOMERS.filter((c) => match(c.name, c.company, c.email, c.status)).map((c) => ({
+        items: dbRecords.customers.filter((c) => match(c.name, c.company, c.email, c.phone)).map((c) => ({
           id: `customer-${c.id}`,
           label: c.name,
-          meta: `${c.company} · ${c.status}`,
+          meta: `${c.company || 'Direct Client'} · Active`,
           path: '/customers',
         })),
       },
       {
         key: 'tasks',
         title: 'Tasks',
-        items: INITIAL_TASKS.filter((t) => match(t.title, t.desc, t.assignee, t.id)).map((t) => ({
+        items: dbRecords.tasks.filter((t) => match(t.title, t.description, t.assignee_name, t.priority, t.status)).map((t) => ({
           id: `task-${t.id}`,
           label: t.title,
-          meta: `${t.id} · ${t.assignee} · ${t.status}`,
+          meta: `${t.assignee_name || 'Assigned'} · ${t.status}`,
           path: '/tasks',
         })),
       },
       {
         key: 'orders',
         title: 'Orders',
-        items: DEMO_ORDERS.filter((o) => match(o.id, o.customer, o.company, o.item, o.status)).map((o) => ({
+        items: dbRecords.orders.filter((o) => match(o.order_number, o.orderNumber, o.customer, o.company, o.item, o.item_summary, o.status)).map((o) => ({
           id: `order-${o.id}`,
-          label: `${o.id} — ${o.item}`,
-          meta: `${o.customer} · ${o.status}`,
+          label: `${o.order_number || o.orderNumber} — ${o.item || o.item_summary}`,
+          meta: `${o.customer || 'Customer'} · ${o.status}`,
           path: '/orders',
         })),
       },
@@ -81,7 +105,7 @@ export default function GlobalSearch() {
     return groups
       .map((g) => ({ ...g, items: g.items.slice(0, MAX_PER_GROUP) }))
       .filter((g) => g.items.length > 0)
-  }, [query])
+  }, [query, dbRecords])
 
   const flatResults = useMemo(() => results.flatMap((g) => g.items), [results])
 

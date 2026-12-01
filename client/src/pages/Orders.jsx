@@ -103,7 +103,7 @@ export default function Orders() {
     } else if (customers.length > 0) {
       setNewOrder((prev) => ({ ...prev, customer_id: String(customers[0].id) }))
     }
-  }, [isOwner, customers.length])
+  }, [isOwner, customers])
 
   // Handle form submission
   const handleCreateOrder = async (e) => {
@@ -195,6 +195,26 @@ export default function Orders() {
     } catch (err) {
       setOrders(prevOrders)
       setFeedback({ type: 'error', text: err.message || 'Failed to cancel order.' })
+      setTimeout(() => setFeedback(null), 5000)
+    }
+  }
+
+  // Handle permanent order deletion (Team Member only)
+  const handleDeleteOrder = async (orderId) => {
+    if (!window.confirm('Are you sure you want to permanently delete this order? Associated line items will also be removed. This cannot be undone.')) {
+      return
+    }
+
+    const prevOrders = [...orders]
+    setOrders((prev) => prev.filter((o) => o.id !== orderId))
+
+    try {
+      await ordersApi.delete(orderId, true)
+      setFeedback({ type: 'success', text: 'Order permanently deleted from database.' })
+      setTimeout(() => setFeedback(null), 3000)
+    } catch (err) {
+      setOrders(prevOrders)
+      setFeedback({ type: 'error', text: err.message || 'Failed to delete order.' })
       setTimeout(() => setFeedback(null), 5000)
     }
   }
@@ -357,17 +377,30 @@ export default function Orders() {
                       <td className="num">
                         {inr(ord.total_amount || ord.amount || 0)}
                       </td>
-                      <td style={{ textAlign: 'right' }}>
-                        {!isOwner && ord.status !== 'Cancelled' && (
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            style={{ padding: '3px 8px', fontSize: '0.74rem', color: 'var(--danger)' }}
-                            onClick={() => handleCancelOrder(ord.id)}
-                            title="Cancel Order"
-                          >
-                            Cancel
-                          </button>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        {!isOwner && (
+                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', justifyContent: 'flex-end' }}>
+                            {ord.status !== 'Cancelled' && (
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                style={{ padding: '3px 8px', fontSize: '0.74rem', color: 'var(--slate)' }}
+                                onClick={() => handleCancelOrder(ord.id)}
+                                title="Cancel Order"
+                              >
+                                Cancel
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              style={{ padding: '3px 8px', fontSize: '0.74rem', color: 'var(--danger)' }}
+                              onClick={() => handleDeleteOrder(ord.id)}
+                              title="Permanently Delete Order"
+                            >
+                              Delete
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -582,10 +615,10 @@ export default function Orders() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="btn btn-secondary"
                   onClick={() => setShowCreateModal(false)}
                   disabled={submitting}
                 >
@@ -593,7 +626,7 @@ export default function Orders() {
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary"
+                  className="btn btn-primary"
                   disabled={submitting || customers.length === 0}
                 >
                   {submitting ? 'Saving Order...' : 'Create Order'}

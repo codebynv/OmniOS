@@ -485,27 +485,11 @@ if ($method === 'PUT' || $method === 'PATCH') {
     $allowedStatuses = ['Pending', 'Processing', 'Delivered', 'Cancelled'];
 
     // Authorization: only Team Members reach this point (Owner is rejected with 403 above).
-    // Team Members can ONLY update fulfillment status.
-    {
-        // Disallow modifications to customer, pricing, order_number, etc.
-        $disallowedFields = ['customer_id', 'total_amount', 'amount', 'order_number', 'order_date', 'items', 'created_by', 'business_id'];
-        foreach ($disallowedFields as $df) {
-            if (isset($payload[$df])) {
-                sendJsonResponse(403, [
-                    'success' => false,
-                    'error'   => 'Access denied. Team Members are only permitted to update order fulfillment status.'
-                ]);
-            }
-        }
-
-        if (!isset($payload['status'])) {
-            sendJsonResponse(400, [
-                'success' => false,
-                'error'   => 'Missing status field for fulfillment update.'
-            ]);
-        }
-
-        $newStatus = trim($payload['status']);
+    // Team Members can update order details (fulfillment status, notes, delivery_date, and items).
+    $conn->begin_transaction();
+    try {
+        $allowedStatuses = ['Pending', 'Processing', 'Delivered', 'Cancelled'];
+        $newStatus = isset($payload['status']) ? trim($payload['status']) : $existing['status'];
         if (!in_array($newStatus, $allowedStatuses, true)) {
             sendJsonResponse(422, [
                 'success' => false,
@@ -513,17 +497,71 @@ if ($method === 'PUT' || $method === 'PATCH') {
             ]);
         }
 
-        $conn->begin_transaction();
+        $notes = isset($payload['notes']) ? trim($payload['notes']) : $existing['notes'];
+        $deliveryDate = array_key_exists('delivery_date', $payload)
+            ? (!empty($payload['delivery_date']) ? trim($payload['delivery_date']) : null)
+            : $existing['delivery_date'];
+        $paymentMethod = isset($payload['payment_method']) ? trim($payload['payment_method']) : $existing['payment_method'];
 
-        $upStmt = $conn->prepare("UPDATE orders SET status = ? WHERE id = ? AND business_id = ?");
-        $upStmt->bind_param("sii", $newStatus, $orderId, $businessId);
+        $itemSummary = isset($payload['item_summary']) ? trim($payload['item_summary']) : $existing['item_summary'];
+        $totalAmount = (float) $existing['total_amount'];
+
+        // If line items are provided in update payload, re-sync order_items and update total_amount
+        if (isset($payload['items']) && is_array($payload['items']) && !empty($payload['items'])) {
+            $lineItems = [];
+            $calcTotal = 0.0;
+            $itemNames = [];
+
+            foreach ($payload['items'] as $item) {
+                $name  = isset($item['item_name']) ? trim($item['item_name']) : (isset($item['name']) ? trim($item['name']) : 'Item');
+                $qty   = isset($item['quantity']) ? max(1, (int) $item['quantity']) : 1;
+                $price = isset($item['unit_price']) ? max(0.0, (float) $item['unit_price']) : 0.0;
+                $lineTotal = round($qty * $price, 2);
+
+                $lineItems[] = [
+                    'item_name'   => $name,
+                    'quantity'    => $qty,
+                    'unit_price'  => $price,
+                    'total_price' => $lineTotal
+                ];
+                $calcTotal += $lineTotal;
+                $itemNames[] = $name . ($qty > 1 ? " ×$qty" : '');
+            }
+
+            $totalAmount = $calcTotal;
+            if (!empty($itemNames)) {
+                $itemSummary = implode(', ', $itemNames);
+            }
+            if (strlen($itemSummary) > 255) {
+                $itemSummary = substr($itemSummary, 0, 252) . '...';
+            }
+
+            // Replace line items atomically
+            $delItemsStmt = $conn->prepare("DELETE FROM order_items WHERE order_id = ?");
+            $delItemsStmt->bind_param("i", $orderId);
+            $delItemsStmt->execute();
+            $delItemsStmt->close();
+
+            $insItemStmt = $conn->prepare("
+                INSERT INTO order_items (order_id, item_name, quantity, unit_price, total_price)
+                VALUES (?, ?, ?, ?, ?)
+            ");
+            foreach ($lineItems as $li) {
+                $insItemStmt->bind_param("isidd", $orderId, $li['item_name'], $li['quantity'], $li['unit_price'], $li['total_price']);
+                $insItemStmt->execute();
+            }
+            $insItemStmt->close();
+        }
+
+        // Update the order record
+        $upStmt = $conn->prepare("
+            UPDATE orders 
+            SET status = ?, notes = ?, delivery_date = ?, payment_method = ?, item_summary = ?, total_amount = ? 
+            WHERE id = ? AND business_id = ?
+        ");
+        $upStmt->bind_param("sssssdii", $newStatus, $notes, $deliveryDate, $paymentMethod, $itemSummary, $totalAmount, $orderId, $businessId);
         if (!$upStmt->execute()) {
-            $upStmt->close();
-            $conn->rollback();
-            sendJsonResponse(500, [
-                'success' => false,
-                'error'   => 'Failed to update order fulfillment status.'
-            ]);
+            throw new Exception('Failed to update order database record.');
         }
         $upStmt->close();
 
@@ -533,7 +571,7 @@ if ($method === 'PUT' || $method === 'PATCH') {
             if ($ownerId && $ownerId !== $currentUserId) {
                 $actorName = !empty($currentUser['name']) ? $currentUser['name'] : 'A team member';
                 $orderNum = !empty($existing['order_number']) ? $existing['order_number'] : ('#' . $orderId);
-                $notified = createNotification(
+                createNotification(
                     $conn,
                     $businessId,
                     $ownerId,
@@ -543,20 +581,19 @@ if ($method === 'PUT' || $method === 'PATCH') {
                     'order',
                     $orderId
                 );
-                if (!$notified) {
-                    $conn->rollback();
-                    sendJsonResponse(500, [
-                        'success' => false,
-                        'error'   => 'Failed to update order fulfillment status.'
-                    ]);
-                }
             }
         }
 
         $conn->commit();
+    } catch (Exception $e) {
+        $conn->rollback();
+        sendJsonResponse(500, [
+            'success' => false,
+            'error'   => 'Failed to update order: ' . $e->getMessage()
+        ]);
     }
 
-    // Return updated record
+    // Return updated record with line items
     $fetchStmt = $conn->prepare("
         SELECT o.*, 
                c.name AS customer_name, c.company AS customer_company, c.email AS customer_email, c.phone AS customer_phone,
@@ -572,10 +609,33 @@ if ($method === 'PUT' || $method === 'PATCH') {
     $updatedRow = $fetchStmt->get_result()->fetch_assoc();
     $fetchStmt->close();
 
+    // Fetch line items
+    $itemsStmt = $conn->prepare("
+        SELECT id, order_id, item_name, quantity, unit_price, total_price, created_at
+        FROM order_items
+        WHERE order_id = ?
+        ORDER BY id ASC
+    ");
+    $itemsStmt->bind_param("i", $orderId);
+    $itemsStmt->execute();
+    $itemsRes = $itemsStmt->get_result();
+    $items = [];
+    while ($itemRow = $itemsRes->fetch_assoc()) {
+        $items[] = [
+            'id'          => (int) $itemRow['id'],
+            'order_id'    => (int) $itemRow['order_id'],
+            'item_name'   => $itemRow['item_name'],
+            'quantity'    => (int) $itemRow['quantity'],
+            'unit_price'  => (float) $itemRow['unit_price'],
+            'total_price' => (float) $itemRow['total_price']
+        ];
+    }
+    $itemsStmt->close();
+
     sendJsonResponse(200, [
         'success' => true,
         'message' => 'Order updated successfully.',
-        'data'    => formatOrderRow($updatedRow)
+        'data'    => formatOrderRow($updatedRow, $items)
     ]);
 }
 
@@ -625,11 +685,30 @@ if ($method === 'DELETE') {
     };
 
     if ($hardDelete) {
-        // Hard deletion (for testing/cleanup)
-        $delStmt = $conn->prepare("DELETE FROM orders WHERE id = ? AND business_id = ?");
-        $delStmt->bind_param("ii", $orderId, $businessId);
-        $delStmt->execute();
-        $delStmt->close();
+        $conn->begin_transaction();
+        try {
+            // Delete associated line items first (also covered by ON DELETE CASCADE)
+            $delItemsStmt = $conn->prepare("DELETE FROM order_items WHERE order_id = ?");
+            if ($delItemsStmt) {
+                $delItemsStmt->bind_param("i", $orderId);
+                $delItemsStmt->execute();
+                $delItemsStmt->close();
+            }
+
+            // Permanently remove order from orders table
+            $delStmt = $conn->prepare("DELETE FROM orders WHERE id = ? AND business_id = ?");
+            $delStmt->bind_param("ii", $orderId, $businessId);
+            $delStmt->execute();
+            $delStmt->close();
+
+            $conn->commit();
+        } catch (Exception $e) {
+            $conn->rollback();
+            sendJsonResponse(500, [
+                'success' => false,
+                'error'   => 'Failed to permanently delete order: ' . $e->getMessage()
+            ]);
+        }
 
         $notifyOwner(
             'order_deleted',
