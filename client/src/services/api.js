@@ -24,7 +24,15 @@ async function request(endpoint, options = {}) {
 
   const response = await fetch(url, config)
   const isJson = response.headers.get('content-type')?.includes('application/json')
-  const data = isJson ? await response.json() : null
+  let data = null
+
+  if (isJson) {
+    try {
+      data = await response.json()
+    } catch {
+      throw new Error('The server returned an invalid JSON response.')
+    }
+  }
 
   if (!response.ok) {
     const errorMsg = data?.error || (data?.errors && data.errors.join(', ')) || `Request failed with status ${response.status}`
