@@ -81,10 +81,19 @@ function getCurrentUser(mysqli $conn): ?array {
     }
 
     $stmt->bind_param('i', $id);
-    $stmt->execute();
+    if (!$stmt->execute()) {
+        $stmt->close();
+        return null;
+    }
+
     $result = $stmt->get_result();
+    if (!$result) {
+        $stmt->close();
+        return null;
+    }
 
     if ($user = $result->fetch_assoc()) {
+        $result->free();
         $stmt->close();
 
         // Enforce account active status and recognized roles
