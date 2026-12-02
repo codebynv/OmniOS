@@ -34,7 +34,12 @@ function checkRateLimit(string $identifier, int $maxAttempts = 5, int $windowSec
         if ($json !== false) {
             $decoded = json_decode($json, true);
             if (is_array($decoded)) {
-                $data = $decoded;
+                $data['attempts'] = isset($decoded['attempts']) && is_array($decoded['attempts'])
+                    ? array_filter($decoded['attempts'], 'is_numeric')
+                    : [];
+                $data['blocked_until'] = isset($decoded['blocked_until']) && is_numeric($decoded['blocked_until'])
+                    ? (int) $decoded['blocked_until']
+                    : 0;
             }
         }
     }
