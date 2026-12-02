@@ -64,8 +64,10 @@ function validateCsrfToken(): void {
     }
     
     $sessionToken = $_SESSION['csrf_token'] ?? '';
-    
-    if ($providedToken === '' || !hash_equals($sessionToken, $providedToken)) {
+
+    if (!is_string($providedToken) || !is_string($sessionToken)
+        || $providedToken === '' || $sessionToken === ''
+        || !hash_equals($sessionToken, $providedToken)) {
         http_response_code(403);
         header('Content-Type: application/json; charset=utf-8');
         // Apply CORS headers even for error responses
