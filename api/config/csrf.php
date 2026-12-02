@@ -50,14 +50,14 @@ function validateCsrfToken(): void {
     
     // Check custom header first (preferred for SPA)
     $headerToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-    if ($headerToken !== '') {
+    if (is_string($headerToken) && $headerToken !== '') {
         $providedToken = $headerToken;
     } else {
         // Check JSON body for _csrf field
         $rawInput = file_get_contents('php://input');
         if ($rawInput !== false && $rawInput !== '') {
             $payload = json_decode($rawInput, true);
-            if (is_array($payload) && isset($payload['_csrf'])) {
+            if (is_array($payload) && isset($payload['_csrf']) && is_string($payload['_csrf'])) {
                 $providedToken = $payload['_csrf'];
             }
         }
