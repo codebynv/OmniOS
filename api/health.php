@@ -4,12 +4,23 @@
  * Returns 200 only when the database and required health-check table are available.
  */
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
+$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+if ($requestMethod === 'OPTIONS') {
     header('Access-Control-Allow-Origin: *');
     header('Access-Control-Allow-Methods: GET, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
     http_response_code(200);
     exit;
+}
+
+if ($requestMethod !== 'GET') {
+    header('Allow: GET, OPTIONS');
+    sendJsonResponse(405, [
+        'status' => 'error',
+        'message' => 'Method not allowed.',
+        'timestamp' => date('c'),
+    ]);
 }
 
 require_once __DIR__ . '/config/db.php';
