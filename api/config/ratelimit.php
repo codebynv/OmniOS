@@ -24,6 +24,8 @@ function getRateLimitKey(string $identifier): string {
 // Check and record rate limit attempt
 // Returns true if allowed, false if rate limited
 function checkRateLimit(string $identifier, int $maxAttempts = 5, int $windowSeconds = 300): bool {
+    $maxAttempts = max(1, $maxAttempts);
+    $windowSeconds = max(1, $windowSeconds);
     $file = getRateLimitKey($identifier);
     $now = time();
     
