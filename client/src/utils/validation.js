@@ -18,6 +18,7 @@ export const INDIAN_MOBILE_PATTERN = /^[6-9][0-9]{9}$/
 export function normalizeIndianMobile(value) {
   const raw = value == null ? '' : String(value).trim()
   if (raw === '') return ''
+  if (!/^\+?[\d\s().-]+$/.test(raw)) return ''
 
   let digits = raw.replace(/\D+/g, '')
   if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2)
