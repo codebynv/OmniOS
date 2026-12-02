@@ -10,7 +10,10 @@
 function getCorsAllowedOrigins(): array {
     $env = getenv('CORS_ALLOWED_ORIGINS');
     if ($env !== false && trim($env) !== '') {
-        return array_map('trim', explode(',', $env));
+        return array_values(array_filter(
+            array_map('trim', explode(',', $env)),
+            static fn(string $origin): bool => $origin !== ''
+        ));
     }
     // Development defaults - only used when env var not set
     return [
