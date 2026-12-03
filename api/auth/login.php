@@ -32,8 +32,18 @@ if (!is_array($payload)) {
     $payload = $_POST;
 }
 
-$email = isset($payload['email']) ? trim($payload['email']) : '';
-$password = isset($payload['password']) ? $payload['password'] : '';
+$emailValue = $payload['email'] ?? '';
+$passwordValue = $payload['password'] ?? '';
+
+if (!is_string($emailValue) || !is_string($passwordValue)) {
+    sendJsonResponse(400, [
+        'success' => false,
+        'error'   => 'Email and password must be provided as text values.'
+    ]);
+}
+
+$email = trim($emailValue);
+$password = $passwordValue;
 
 // Server-side validation
 if ($email === '' || $password === '') {
