@@ -80,13 +80,19 @@ function processAutomations(mysqli $conn, int $businessId, int $userId, string $
     $res = $settingsStmt->get_result()->fetch_assoc();
     $settingsStmt->close();
 
-    $settings = !empty($res['settings']) ? (json_decode($res['settings'], true) ?: []) : [];
-    $rules = $settings['rules'] ?? [
+    $decodedSettings = !empty($res['settings'])
+        ? json_decode($res['settings'], true)
+        : [];
+    $settings = is_array($decodedSettings) ? $decodedSettings : [];
+    $defaultRules = [
         'digest'         => true,
         'overdueAlerts'  => true,
         'autoFollowup'   => true,
         'compactDensity' => false
     ];
+    $rules = isset($settings['rules']) && is_array($settings['rules'])
+        ? array_merge($defaultRules, $settings['rules'])
+        : $defaultRules;
 
     // 1. Process Overdue Task Alerts (if enabled)
     if (!empty($rules['overdueAlerts'])) {
