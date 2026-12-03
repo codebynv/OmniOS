@@ -56,11 +56,12 @@ function getCurrentUser(mysqli $conn): ?array {
     initOmniSession();
 
     $userId = $_SESSION['user_id'] ?? $_SESSION['owner_id'] ?? null;
-    if (!$userId || !is_numeric($userId)) {
+    $id = filter_var($userId, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1],
+    ]);
+    if ($id === false) {
         return null;
     }
-
-    $id = (int) $userId;
     $stmt = $conn->prepare('
         SELECT 
             u.id, 
