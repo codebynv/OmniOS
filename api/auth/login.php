@@ -7,14 +7,10 @@
  * Returns HTTP 200 with owner details on success, or HTTP 401 on failure.
  */
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    header('Access-Control-Allow-Origin: *');
-    header('Access-Control-Allow-Methods: POST, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-    header('Access-Control-Allow-Credentials: true');
-    http_response_code(200);
-    exit;
-}
+// Apply the shared strict origin allowlist to preflight and actual responses.
+require_once __DIR__ . '/../config/cors.php';
+handleCorsPreflight();
+applyCorsHeaders();
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/session.php';
