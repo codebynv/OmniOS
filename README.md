@@ -330,3 +330,16 @@ Planned enhancements clearly separated from the current completed implementation
 ## 21. Conclusion
 
 OmniOS demonstrates a complete, structured transition from scattered manual spreadsheets to an integrated React + PHP + MySQL business workspace. With multi-tenant data isolation, enforced Owner and Team Member permissions, transactional order and customer workflows, Kanban task tracking, and live financial reporting, the platform establishes a clean operational foundation ready for academic demonstration and future cloud/AI expansion.
+
+## Local environment checklist
+
+Before running the application locally, verify the frontend and backend configuration separately:
+
+- Create the PHP backend environment file from `.env.example` and configure the MySQL connection.
+- Create the frontend environment file only for frontend-specific settings; keep `VITE_` variables free of private credentials because they are exposed to the browser.
+- Start the PHP API and React/Vite client using the repository's setup instructions.
+- Confirm the configured CORS origin matches the actual frontend origin.
+- Test one read flow and one write flow against the local database before evaluating the UI as fully connected.
+
+Never commit real `.env` files, passwords, or database credentials.
+
