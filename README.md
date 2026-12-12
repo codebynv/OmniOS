@@ -343,3 +343,6 @@ Before running the application locally, verify the frontend and backend configur
 
 Never commit real `.env` files, passwords, or database credentials.
 
+## Backend and frontend verification
+
+Test the React interface and PHP API as separate runtime components, then verify the integration between them. Confirm that the API uses the intended MySQL database, that CORS allows only the expected frontend origins, and that write operations return clear validation errors. The public frontend deployment should not be described as a fully working backend deployment unless the PHP API and database are also hosted and connected.
