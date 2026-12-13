@@ -346,3 +346,15 @@ Never commit real `.env` files, passwords, or database credentials.
 ## Backend and frontend verification
 
 Test the React interface and PHP API as separate runtime components, then verify the integration between them. Confirm that the API uses the intended MySQL database, that CORS allows only the expected frontend origins, and that write operations return clear validation errors. The public frontend deployment should not be described as a fully working backend deployment unless the PHP API and database are also hosted and connected.
+
+## Tenant isolation and transactional workflow review
+
+For features that read or modify business records, verify tenant boundaries and multi-step consistency:
+
+- Scope every tenant-owned query by the authenticated tenant context, not by a client-supplied tenant identifier alone.
+- Apply the same ownership checks to detail, update, delete, export, and nested-resource endpoints.
+- Keep related order, customer, inventory, and financial updates inside a database transaction when partial completion would leave inconsistent records.
+- Validate status transitions on the server even when the UI hides unavailable actions.
+- Add regression coverage for cross-tenant access attempts and failed mid-workflow writes.
+
+Treat frontend visibility as a usability feature, not as an authorization boundary.
