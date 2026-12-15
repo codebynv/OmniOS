@@ -358,3 +358,13 @@ For features that read or modify business records, verify tenant boundaries and 
 - Add regression coverage for cross-tenant access attempts and failed mid-workflow writes.
 
 Treat frontend visibility as a usability feature, not as an authorization boundary.
+
+## Financial summary reconciliation
+
+For changes to orders, payments, or dashboard totals, verify that displayed figures can be traced to persisted records:
+
+- Define whether each amount is gross, net, paid, pending, or outstanding.
+- Apply one consistent rounding rule at the storage and presentation boundaries.
+- Recalculate summaries after create, update, cancellation, and deletion flows.
+- Check empty datasets and partially paid records without treating missing values as zero by accident.
+- Compare dashboard totals with a direct database query using the same filters and date range.
