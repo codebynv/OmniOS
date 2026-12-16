@@ -368,3 +368,7 @@ For changes to orders, payments, or dashboard totals, verify that displayed figu
 - Recalculate summaries after create, update, cancellation, and deletion flows.
 - Check empty datasets and partially paid records without treating missing values as zero by accident.
 - Compare dashboard totals with a direct database query using the same filters and date range.
+
+## Financial record audit trail
+
+For every financial adjustment, retain the reason, affected record, amount, and resulting balance. Verify that summaries can be traced back to their underlying entries and that rounding or date filters do not create unexplained differences.
