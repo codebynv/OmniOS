@@ -372,3 +372,7 @@ For changes to orders, payments, or dashboard totals, verify that displayed figu
 ## Financial record audit trail
 
 For every financial adjustment, retain the reason, affected record, amount, and resulting balance. Verify that summaries can be traced back to their underlying entries and that rounding or date filters do not create unexplained differences.
+
+## API authorization regression checks
+
+For each protected endpoint, test an authenticated owner, a different tenant, and an unauthenticated request. Apply the same authorization rule to list, detail, update, delete, and export paths, and verify failures do not mutate stored records.
