@@ -376,3 +376,7 @@ For every financial adjustment, retain the reason, affected record, amount, and 
 ## API authorization regression checks
 
 For each protected endpoint, test an authenticated owner, a different tenant, and an unauthenticated request. Apply the same authorization rule to list, detail, update, delete, and export paths, and verify failures do not mutate stored records.
+
+## Inventory movement consistency
+
+Trace an inventory movement from its source record to the updated stock balance. Check that failed or cancelled operations do not leave partial quantity changes and that repeated submissions cannot apply the same movement twice.
