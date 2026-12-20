@@ -380,3 +380,14 @@ For each protected endpoint, test an authenticated owner, a different tenant, an
 ## Inventory movement consistency
 
 Trace an inventory movement from its source record to the updated stock balance. Check that failed or cancelled operations do not leave partial quantity changes and that repeated submissions cannot apply the same movement twice.
+
+## Role and permission matrix review
+
+Map each operational role to the actions it is allowed to perform:
+
+- List the resources each role can view, create, update, delete, and export.
+- Check that privileged actions are enforced by the server, not only hidden in the interface.
+- Verify that changing a user's role takes effect on subsequent requests.
+- Confirm that users cannot access records outside their authorized business workspace.
+- Keep permission failures explicit and avoid returning sensitive record details.
+- Revisit the matrix whenever a new module or action is introduced.
