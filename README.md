@@ -391,3 +391,14 @@ Map each operational role to the actions it is allowed to perform:
 - Confirm that users cannot access records outside their authorized business workspace.
 - Keep permission failures explicit and avoid returning sensitive record details.
 - Revisit the matrix whenever a new module or action is introduced.
+
+## Audit history and change attribution
+
+Important operational changes should be explainable after the fact:
+
+- Identify which actions require an audit entry, such as status, ownership, or financial changes.
+- Record the actor, affected record, action, and timestamp.
+- Preserve enough before-and-after context to explain the change.
+- Avoid allowing ordinary users to rewrite or erase audit history.
+- Ensure audit records respect tenant boundaries and role permissions.
+- Keep audit details readable without exposing unrelated sensitive fields.
