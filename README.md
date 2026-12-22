@@ -402,3 +402,8 @@ Important operational changes should be explainable after the fact:
 - Avoid allowing ordinary users to rewrite or erase audit history.
 - Ensure audit records respect tenant boundaries and role permissions.
 - Keep audit details readable without exposing unrelated sensitive fields.
+
+
+## Pagination and Stable Sorting
+
+Use bounded page sizes and deterministic sorting for list endpoints. Include a unique tie-breaker such as the record ID so records do not jump between pages when primary sort values match. Validate page and limit inputs, and keep filter and sort parameters consistent across navigation.
