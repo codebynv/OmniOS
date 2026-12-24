@@ -407,3 +407,8 @@ Important operational changes should be explainable after the fact:
 ## Pagination and Stable Sorting
 
 Use bounded page sizes and deterministic sorting for list endpoints. Include a unique tie-breaker such as the record ID so records do not jump between pages when primary sort values match. Validate page and limit inputs, and keep filter and sort parameters consistent across navigation.
+
+
+## Soft Deletion and Record Lifecycle
+
+If records need to be recoverable, represent deletion as an explicit lifecycle state rather than immediately removing the data. Exclude inactive records from normal lists and totals, restrict restore actions to authorized users, and preserve who performed the action and when. Ensure unique constraints and references behave correctly for archived records.
