@@ -412,3 +412,8 @@ Use bounded page sizes and deterministic sorting for list endpoints. Include a u
 ## Soft Deletion and Record Lifecycle
 
 If records need to be recoverable, represent deletion as an explicit lifecycle state rather than immediately removing the data. Exclude inactive records from normal lists and totals, restrict restore actions to authorized users, and preserve who performed the action and when. Ensure unique constraints and references behave correctly for archived records.
+
+
+## Role-Based Data Filtering
+
+Apply authorization rules before returning records to a dashboard or list endpoint. Filter data using the authenticated user's role and permitted organizational scope, and do not rely on the frontend to hide unauthorized rows. Test list, search, detail, and export paths with users from different roles.
