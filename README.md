@@ -417,3 +417,8 @@ If records need to be recoverable, represent deletion as an explicit lifecycle s
 ## Role-Based Data Filtering
 
 Apply authorization rules before returning records to a dashboard or list endpoint. Filter data using the authenticated user's role and permitted organizational scope, and do not rely on the frontend to hide unauthorized rows. Test list, search, detail, and export paths with users from different roles.
+
+
+## Server-Side Input Validation
+
+Validate incoming data at the API boundary even when the frontend already performs form checks. Enforce required fields, types, allowed values, length limits, and business rules before writing to the database. Return consistent field-level errors without exposing internal stack traces or sensitive implementation details.
