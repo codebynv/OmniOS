@@ -422,3 +422,8 @@ Apply authorization rules before returning records to a dashboard or list endpoi
 ## Server-Side Input Validation
 
 Validate incoming data at the API boundary even when the frontend already performs form checks. Enforce required fields, types, allowed values, length limits, and business rules before writing to the database. Return consistent field-level errors without exposing internal stack traces or sensitive implementation details.
+
+
+## CSV Export Correctness
+
+Make exported CSV columns and ordering consistent with the visible report and its documented schema. Escape delimiters, quotes, and line breaks correctly, handle empty values deliberately, and apply the same authorization and filtering rules as the source view. Test exports with Unicode text and values containing commas or quotation marks.
