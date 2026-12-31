@@ -432,3 +432,8 @@ Make exported CSV columns and ordering consistent with the visible report and it
 ## CSV Export Correctness
 
 Make exported CSV columns and ordering consistent with the visible report and its documented schema. Escape delimiters, quotes, and line breaks correctly, handle empty values deliberately, and apply the same authorization and filtering rules as the source view. Test exports with Unicode text and values containing commas or quotation marks.
+
+
+## Status Transition Validation
+
+Define allowed status transitions for each operational record and validate them on the server. Reject transitions that skip required approvals or attempt to move a closed record back into an invalid state. Record the previous and new status with the actor and timestamp so the lifecycle remains auditable.
