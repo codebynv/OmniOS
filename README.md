@@ -437,3 +437,8 @@ Make exported CSV columns and ordering consistent with the visible report and it
 ## Status Transition Validation
 
 Define allowed status transitions for each operational record and validate them on the server. Reject transitions that skip required approvals or attempt to move a closed record back into an invalid state. Record the previous and new status with the actor and timestamp so the lifecycle remains auditable.
+
+
+## Bulk Action Safeguards
+
+For bulk updates, show the number and scope of affected records before execution and validate permissions for every selected item. Handle partial failures explicitly, report which records succeeded or failed, and avoid presenting a mixed outcome as a complete success. Keep bulk operations bounded and auditable.
